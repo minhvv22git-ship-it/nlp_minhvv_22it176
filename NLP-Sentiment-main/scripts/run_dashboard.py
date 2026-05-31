@@ -185,6 +185,7 @@ def make_performance_figures(df_results: pd.DataFrame):
 import gradio as gr
 import pandas as pd
 import socket
+import os
 EXAMPLES = [
     'Sản phẩm rất tốt, giao hàng nhanh',
     'Hàng kém chất lượng, không như mô tả',
@@ -285,6 +286,21 @@ def _find_free_port(start: int = 7861, end: int = 7871) -> int:
                 continue
     raise RuntimeError(f'No free port in range: {start}-{end}')
 
-PORT = _find_free_port(7861, 7871)
+# Prefer port 7862 (user request). If busy, fall back to the existing auto-scan.
+DESIRED_PORT = int(os.environ.get('DASHBOARD_PORT', 7862))
+def _port_available(p: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        try:
+            s.bind(('127.0.0.1', p))
+            return True
+        except OSError:
+            return False
+
+if _port_available(DESIRED_PORT):
+    PORT = DESIRED_PORT
+else:
+    print(f'Port {DESIRED_PORT} is busy; falling back to auto-select.')
+    PORT = _find_free_port(7861, 7871)
+
 print(f'Launching Gradio demo on http://127.0.0.1:{PORT} ...')
 demo.launch(share=False, inbrowser=False, server_name='127.0.0.1', server_port=PORT)
